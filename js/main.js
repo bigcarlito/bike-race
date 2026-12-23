@@ -29,6 +29,7 @@
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     cam.W = innerWidth; cam.H = innerHeight;
+    cam.ay = isTouch && cam.H > cam.W ? 0.38 : 0.55;
     cv.width = Math.round(cam.W * dpr); cv.height = Math.round(cam.H * dpr);
   }
   addEventListener('resize', resize); resize();
@@ -325,7 +326,7 @@
     line(c, [[bl, by + 6 * u], [bl + w, by + 6 * u]], 10 * u, '#4a3a34', 5);
     if (p.balance > 1 && p.crash <= 0) line(c, [[bl, by + 6 * u], [bl + w * clamp(p.balance / 100, 0.02, 1), by + 6 * u]], 10 * u, p.balance > 45 ? '#7ee04f' : '#ff4a3d', 0);
     if (p.weapon || p.lance > 0) {
-      const wx = W > 640 ? bl + w + 30 * u : tall ? 20 : bx - 60 * u, wy = W > 640 ? by - 4 * u : tall ? by - 100 : by - 56 * u;
+      const wx = W > 640 ? bl + w + 30 * u : tall ? 20 : bx - 60 * u, wy = W > 640 ? by - 4 * u : tall ? by + 64 * u : by - 56 * u;
       blob(c, wx + 18 * u, wy, 27 * u, 27 * u, '#fff6df', 0, 4);
       c.save(); c.beginPath(); c.arc(wx + 18 * u, wy, 24 * u, 0, TAU); c.clip(); const key = p.lance > 0 ? 'lance' : p.weapon, small = { cabbage: [-8, 4], banana: [-8, 0], airhorn: [-12, 2] }[key];
       c.translate(wx + 18 * u, wy); c.scale((small ? 1.15 : 0.62) * u, (small ? 1.15 : 0.62) * u); if (!small) c.rotate(-0.55); Riders.weapon(c, key, small || [-22, 0], 0); c.restore();
@@ -339,7 +340,7 @@
       c.beginPath(); c.roundRect(W / 2 - tw / 2 - 14, yy - s, tw + 28, s * 2, 10); c.fillStyle = bg; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = fg; c.fillText(text, W / 2, yy + 1);
     };
     if (say.t > 0) msg(say.text, 66, 16 * Math.max(0.9, u), '#fff6df', INK);
-    if (hint && mode === 'race') msg(hint, tall ? by - 48 : H * 0.79, 19 * u, '#1a1210', '#ffd21f');
+    if (hint && mode === 'race') msg(hint, tall ? by - 44 : H * 0.79, 19 * u, '#1a1210', '#ffd21f');
   }
 
   // --------------------------------------------------------------- flow
