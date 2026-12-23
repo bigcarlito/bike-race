@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tour de Farce</title>
+<meta name="claude:search" content="A cartoon side-scrolling bicycle racing game on rolling hills. Pick one of eight ridiculous riders, hold to pedal, jump off crests and land on downhill slopes to build speed, swap between four lanes, stomp on rivals and hit them with baguettes, trout and jousting lances. Three tracks, keyboard and touch controls. Downhill arcade racer in the spirit of motocross games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Race view"></canvas>
+
+<div id="corner" hidden>
+  <button id="pause" class="round" aria-label="Pause"><svg viewBox="0 0 40 40"><path d="M14 10v20M26 10v20"/></svg></button>
+  <button id="restart" class="round" aria-label="Restart race"><svg viewBox="0 0 40 40"><path d="M10 14a13 13 0 1 1-2 9M10 6v9h9"/></svg></button>
+</div>
+
+<div id="pads" hidden>
+  <b id="p-brake" class="round pad" data-k="brake" style="--c:#ff5a4d"><svg viewBox="0 0 40 40"><path d="M12 12l16 16M28 12L12 28"/></svg><i>Brake</i></b>
+  <b id="p-pedal" class="round pad" data-k="pedal" style="--c:#7ee04f"><svg viewBox="0 0 40 40"><path d="M12 10l10 10-10 10M21 10l10 10-10 10"/></svg><i>Pedal</i></b>
+  <b id="p-up" class="round pad" data-k="up"><svg viewBox="0 0 40 40"><path d="M20 30V10M11 19l9-9 9 9"/></svg></b>
+  <b id="p-down" class="round pad" data-k="down"><svg viewBox="0 0 40 40"><path d="M20 10v20M11 21l9 9 9-9"/></svg></b>
+  <b id="p-attack" class="round pad" data-k="attack" style="--c:#ffd21f"><svg viewBox="0 0 40 40"><path d="M20 5l4 9 10-3-5 9 7 7-10 1-2 9-6-8-9 4 3-10-8-5 9-3z"/></svg><i>Bonk</i></b>
+  <b id="p-jump" class="round pad" data-k="jump" style="--c:#6fd3ff"><svg viewBox="0 0 40 40"><path d="M8 30q12-32 24-2M25 27l7 2 2-8"/></svg><i>Jump</i></b>
+</div>
+
+<main id="menu" class="sheet">
+  <section id="who">
+    <h1>Tour de Farce</h1>
+    <canvas id="portrait" aria-hidden="true"></canvas>
+    <h2 id="rname"></h2>
+    <p id="rtag"></p>
+    <dl id="stats"></dl>
+  </section>
+  <section id="choose">
+    <div id="riders" role="group" aria-label="Rider"></div>
+    <div id="tracks" role="group" aria-label="Track"></div>
+    <button id="go">Race</button>
+    <ul id="keys">
+      <li><kbd>→</kbd> pedal</li><li><kbd>←</kbd> brake</li><li><kbd>↑</kbd><kbd>↓</kbd> change lane</li><li><kbd>Space</kbd> jump, again in the air to slam</li><li><kbd>X</kbd> bonk or use weapon</li><li><kbd>M</kbd> mute</li>
+    </ul>
+    <p id="howto">Leap off the crests and come down on the downhills. Land on people whenever convenient.</p>
+  </section>
+</main>
+
+<div id="paused" class="sheet small" hidden>
+  <h1>Water break</h1>
+  <button id="resume">Keep racing</button>
+  <button id="mute" class="alt">Mute sound</button>
+  <button id="quit" class="alt">Back to menu</button>
+</div>
+
+<div id="results" class="sheet small" hidden>
+  <h1 id="rtitle"></h1>
+  <p id="rline"></p>
+  <ol id="rlist"></ol>
+  <dl id="awards"></dl>
+  <div class="row"><button id="again">Race again</button><button id="tomenu" class="alt">Back to menu</button></div>
+</div>
+
+<script src="js/sim.js"></script>
+<script src="js/riders.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

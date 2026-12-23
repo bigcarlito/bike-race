@@ -1,0 +1,10 @@
+{
+  "name": "tour-de-farce",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A very silly downhill bicycle race.",
+  "scripts": {
+    "start": "npx --yes http-server -c-1 .",
+    "test": "node --test tests/*.test.js"
+  }
+}
