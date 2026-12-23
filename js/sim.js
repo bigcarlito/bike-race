@@ -6,6 +6,7 @@
   const G = 1400;
   const DT = 1 / 120;
   const LANES = 4;
+  const TUCK_SLOPE = -0.06; // downhill enough to coast
   const STEP = 4; // spacing of the sampled height map
 
   // top: pedalling speed. accel: how fast they get there. jump: hop velocity.
@@ -157,7 +158,7 @@
         s: 0, vx: 0, vy: 0, ground: true, air: 0, slam: false, floaty: false,
         balance: 100, crash: 0, body: null, bike: null, inv: 0, bumpCd: 0,
         atk: 0, atkCd: 0, atkHit: false, atkWeapon: 'fist', weapon: null, uses: 0, lance: 0,
-        combo: 0, boost: 0, wob: 0, crank: 0, wheel: 0, ang: 0,
+        combo: 0, boost: 0, wob: 0, tuck: 0, tucked: false, duckT: -1, crank: 0, wheel: 0, ang: 0,
         time: 0, place: slot + 1, done: false, jumpHeld: false, slammable: false,
         stats: { air: 0, best: 0, bonks: 0, falls: 0, perfect: 0, top: 0 },
         ai: { t: rnd() * 0.1, input: {}, laneCd: 1 + rnd() * 2, skill: clamp(TRACKS[track].skill + (rnd() - 0.5) * 0.4, 0.2, 1) },
@@ -202,7 +203,7 @@
       if (by && by !== r) by.stats.bonks++;
       r.body = { x: r.x, y: r.y + 45, vx: v * 0.85, vy: 480 + rnd() * 220, rot: 0, vr: 9 + rnd() * 7 };
       r.bike = { x: r.x, y: r.y + 15, vx: v * 0.55, vy: 300 + rnd() * 250, rot: r.ang, vr: -5 - rnd() * 8 };
-      r.ground = false; r.combo = 0; r.boost = 0; r.lance = 0; r.weapon = null; r.atk = 0; r.slam = false;
+      r.ground = false; r.combo = 0; r.boost = 0; r.lance = 0; r.weapon = null; r.atk = 0; r.slam = false; r.tuck = 0; r.tucked = false;
       emit('crash', { r, by, why, yell: r.def.yells[(rnd() * r.def.yells.length) | 0] });
       return true;
     }
@@ -337,6 +338,16 @@
       r.yOff *= Math.exp(-14 * dt);
       r.balance = Math.min(100, r.balance + 11 * dt);
       if (inp.up) moveLane(r, -1);
+      // Player's down control: tap for a lane, hold to dive (air) or tuck (downhill).
+      // On flat or rising road there is nothing to hold for, so it switches at once.
+      if (inp.duck && r.duckT < 0) {
+        r.duckT = 0;
+        if (r.ground && trk.slope(r.x, r.lane) > TUCK_SLOPE) { moveLane(r, 1); r.duckT = 1; }
+      } else if (inp.duck) r.duckT += dt;
+      else if (r.duckT >= 0) { if (r.duckT < 0.16) moveLane(r, 1); r.duckT = -1; }
+      const low = !!(inp.duck || inp.tuck);
+      r.tucked = low && r.ground && trk.slope(r.x, r.lane) < TUCK_SLOPE;
+      r.tuck += ((r.tucked ? 1 : 0) - r.tuck) * Math.min(1, dt * (r.tucked ? 12 : 7));
       if (inp.down) moveLane(r, 1);
       if (inp.attack) attack(r);
       if (r.atk > 0) {
@@ -351,9 +362,9 @@
       if (r.ground) {
         const m = trk.slope(r.x, r.lane), c = 1 / Math.sqrt(1 + m * m);
         const gravity = -G * m * c;
-        r.s += (gravity > 0 ? gravity : gravity * 0.7) * dt;
+        r.s += (gravity > 0 ? gravity * (r.tucked ? 1.55 : 1) : gravity * 0.7) * dt;
         if (inp.pedal && r.s < top) r.s += acc * (1 - 0.7 * Math.pow(r.s / top, 3)) * dt;
-        if (r.s > top) r.s -= (r.s - top) * 0.14 * dt;
+        if (r.s > top) r.s -= (r.s - top) * (r.tucked ? 0.03 : 0.14) * dt;
         if (!inp.pedal) r.s -= (50 + r.s * 0.12) * dt;
         if (inp.brake) r.s -= 1500 * dt;
         r.s = clamp(r.s, inp.pedal && !inp.brake && race.started ? 160 : 0, r.def.top * 2.4);
@@ -368,14 +379,15 @@
           r.y = trk.ground(r.x, r.lane);
           const m2 = trk.slope(r.x, r.lane);
           // The road is dropping away faster than gravity: take off.
-          if (r.vx * m2 < vy0 - G * 1.1 * dt && r.s > 340) {
+          // Holding down hugs the road over all but the sharpest crests.
+          if (r.vx * m2 < vy0 - G * (low ? 2.8 : 1.1) * dt && r.s > 340) {
             r.ground = false; r.air = 0; r.slammable = !inp.jump; r.floaty = false;
           }
         }
       }
       if (!r.ground) {
         if (!inp.jump) { r.slammable = true; r.floaty = false; }
-        const slam = !!inp.jump && r.slammable;
+        const slam = low || (!!inp.jump && r.slammable);
         if (slam && !r.slam) emit('slam', { r });
         r.slam = slam;
         const g = G * (r.def.float || 1) * (slam ? 2.8 : r.floaty && r.vy > 0 ? 0.85 : 1);
@@ -385,11 +397,11 @@
         if (r.y <= trk.ground(r.x, r.lane)) land(r);
       }
       r.jumpHeld = !!inp.jump;
-      const want = r.ground ? Math.atan(trk.slope(r.x, r.lane)) : Math.atan2(r.vy, r.vx) * 0.75 + (r.slam ? -0.15 : 0.06);
+      const want = r.ground ? Math.atan(trk.slope(r.x, r.lane)) : Math.atan2(r.vy, r.vx) * 0.75 + (r.slam ? -0.28 : 0.06);
       r.ang += (want - r.ang) * Math.min(1, dt * (r.ground ? 22 : 7));
       r.wheel += (r.ground ? r.s : r.vx) * dt;
-      if (inp.pedal) r.crank += (r.ground ? 9 + r.s / 70 : 24) * dt;
-      r.pedalling = !!inp.pedal;
+      if (inp.pedal && !r.tucked) r.crank += (r.ground ? 9 + r.s / 70 : 24) * dt;
+      r.pedalling = !!inp.pedal && !r.tucked;
       r.stats.top = Math.max(r.stats.top, speedOf(r));
       if (r.crash <= 0) touchItems(r, dt);
       if (r.done) r.s = Math.min(r.s, 900);
@@ -510,6 +522,9 @@
         const under = riders.some((o) => o !== r && o.crash <= 0 && o.lane === r.lane && o.x - r.x > 0 && o.x - r.x < 160 && o.y < r.y - 50);
         if (under && rnd() < 0.3) a.slam = true;
       } else a.slam = false;
+      // Decide once per downhill whether to hunch over and coast.
+      if (r.ground && trk.slope(r.x, r.lane) < -0.1) { if (a.tuck === undefined) a.tuck = rnd() < a.skill; inp.tuck = a.tuck; }
+      else a.tuck = undefined;
       a.hop = Math.max(0, (a.hop || 0) - 0.06);
       inp.jump = r.ground ? a.hop > 0 : a.hop > 0 || a.slam;
 

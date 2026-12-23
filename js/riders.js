@@ -210,20 +210,23 @@
     c.restore();
   }
 
-  // p: {t, wheel, crank, pedalling, air, scared, fast, slam, atk (0..1), weapon, lance, wob}
+  // p: {t, wheel, crank, pedalling, air, scared, fast, slam, tuck (0..1), atk (0..1), weapon, lance, wob}
   function person(c, id, p, onBike) {
     const look = LOOKS[id], b = look.bike;
     const flail = p.air > 0.55 && !p.slam;
     const hip = onBike ? [b.hip[0], b.hip[1] + (p.air > 0.05 ? -5 : Math.sin(p.crank * 2) * 1.5) + (p.slam ? 7 : 0)] : [0, 14];
     let lean = onBike ? (p.slam ? 0.95 : p.air > 0.3 ? 0.12 : 0.42) : 0;
     if (id === 'lycra' && onBike && !p.air) lean = 0.85;
+    const tuck = onBike ? p.tuck || 0 : 0; // hunched over the bars, backside in the breeze
+    lean += (1.2 - lean) * tuck; hip[0] -= 7 * tuck; hip[1] += 2 * tuck;
     lean += Math.sin(p.t * 30) * 0.12 * Math.min(1, p.wob || 0);
     const tl = look.fat > 30 ? 36 : 33;
     const sh = [hip[0] + Math.sin(lean) * tl, hip[1] - Math.cos(lean) * tl];
     const foot = (o) => {
       if (!onBike) return [Math.sin(p.t * 17 + o) * 26, 46 + Math.cos(p.t * 13 + o) * 8];
       if (flail) return [hip[0] - 26 + Math.sin(p.t * 19 + o) * 12, hip[1] + 24 + Math.cos(p.t * 19 + o) * 11];
-      return [b.crank[0] + Math.cos(p.crank + o) * 9, b.crank[1] + Math.sin(p.crank + o) * 9];
+      const a = p.crank + (Math.round(p.crank / Math.PI) * Math.PI - p.crank) * tuck + o; // coasting: pedals level
+      return [b.crank[0] + Math.cos(a) * 9, b.crank[1] + Math.sin(a) * 9];
     };
     const leg = (o, shade) => {
       const f = foot(o), k = joint(hip, f, 21, 21, -1);
@@ -259,7 +262,7 @@
     // head
     c.save();
     c.translate(sh[0] + 4 + Math.sin(lean) * 8, sh[1] - 17 - (look.fat > 30 ? 3 : 0));
-    c.rotate((onBike ? -lean * 0.15 : 0) + Math.sin(p.t * 28) * 0.16 * Math.min(1, p.wob || 0));
+    c.rotate((onBike ? -lean * 0.15 + 0.2 * tuck : 0) + Math.sin(p.t * 28) * 0.16 * Math.min(1, p.wob || 0));
     c.scale(1.12, 1.12);
     head(c, id, look, p);
     c.restore();

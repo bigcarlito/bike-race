@@ -6,14 +6,16 @@ Open `index.html` in a browser. There is no build step and nothing to install.
 
 ## How to go fast
 
-Pedalling only gets you to your rider's top speed. Everything above that comes from the hills: leap off a crest, stay in the air, and come down along a downhill slope. The longer the flight, the bigger the boost, and consecutive smooth landings multiply it. The ring on the road shows where you will land: green is good, red is a hillside.
+Pedalling only gets you to your rider's top speed. Everything above that comes from the hills: leap off a crest, stay in the air, and come down along a downhill slope. The longer the flight, the bigger the boost, and consecutive smooth landings multiply it. Hold down in the air to dive onto a slope you would otherwise overshoot, and keep holding to tuck and coast down it. The ring on the road shows where you will land: green is good, red is a hillside.
 
 | | Keyboard | Touch |
 |---|---|---|
 | Pedal (hold) | → or D | green button |
 | Brake | ← or A | red button |
-| Change lane | ↑ ↓ or W S | arrow buttons |
-| Jump, hold again in the air to slam down | Space | Jump |
+| Change lane (tap) | ↑ ↓ or W S | arrow buttons |
+| Dive (hold, in the air) | ↓ or S | down arrow |
+| Tuck (hold, going downhill) | ↓ or S | down arrow |
+| Jump | Space | Jump |
 | Punch or use weapon | X or J | Bonk |
 | Pause / restart / mute | P / R / M | corner buttons |
 

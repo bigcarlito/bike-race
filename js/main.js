@@ -18,6 +18,7 @@
   let race, mode = 'menu', time = 0, acc = 0, last = 0, slowmo = 0, shake = 0, endT = 0, hint = '';
   let sel = clamp(load('rider', 0) | 0, 0, 7), trackSel = clamp(load('track', 0) | 0, 0, 2);
   let parts = [], texts = [], say = { t: 0, text: '' }, mark = null, markT = 0, newbie = load('races', 0) < 2;
+  const learnt = Object.assign({ dive: 0, tuck: 0 }, load('learnt', {}));
   const cam = {
     x: 0, y: 0, z: 1, W: 1, H: 1, bob: 0, ax: 0.26, ay: 0.55,
     sx(x) { return (x - this.x) * this.z + this.W * this.ax; },
@@ -168,7 +169,7 @@
       let firstStep = true;
       while (acc >= DT) {
         acc -= DT;
-        race.step({ pedal: held.pedal, brake: held.brake, jump: held.jump || (firstStep && pressed.jump), up: firstStep && pressed.up, down: firstStep && pressed.down, attack: firstStep && pressed.attack });
+        race.step({ pedal: held.pedal, brake: held.brake, jump: held.jump || (firstStep && pressed.jump), up: firstStep && pressed.up, duck: held.down || (firstStep && pressed.down), attack: firstStep && pressed.attack });
         if (firstStep) for (const k in pressed) pressed[k] = false;
         firstStep = false;
       }
@@ -187,7 +188,7 @@
       markT -= dt;
       if (!p.ground && p.crash <= 0 && !p.done) { if (markT <= 0 || !mark) { mark = race.predict(p, { slam: p.slam }); markT = 0.03; } } else mark = null;
       if (mode === 'race') {
-        Sound.ambience(race.speedOf(p), !p.ground, p.ground && !p.pedalling && p.s > 200);
+        Sound.ambience(race.speedOf(p) * (1 + 0.45 * p.tuck), !p.ground, p.ground && !p.pedalling && p.s > 200);
         coach(p);
         if (p.place === 8 && race.t > 15 && say.t < -14) announce(pick(LINES.last));
       }
@@ -198,15 +199,23 @@
   function coach(p) {
     const K = (k, t) => (isTouch ? t : k);
     hint = '';
+    // Diving and tucking are taught until they have been used a few times.
+    const diving = p.slam && held.down;
+    if (diving && !p.wasDiving && learnt.dive < 4) { learnt.dive++; save('learnt', learnt); }
+    if (p.tuck > 0.9 && !p.wasTucked && learnt.tuck < 4) { learnt.tuck++; save('learnt', learnt); }
+    p.wasDiving = diving; p.wasTucked = p.tuck > 0.9;
+    if (race.started && p.crash <= 0) {
+      if (!p.ground && learnt.dive < 4 && p.air > 0.15 && mark && mark.q > 0.35) { hint = `Landing uphill! Hold ${K('↓', 'the down arrow')} to dive sooner`; return; }
+      if (p.ground && p.tuck < 0.3 && learnt.tuck < 4 && race.track.slope(p.x, p.lane) < -0.15) { hint = `Downhill! Hold ${K('↓', 'the down arrow')} to tuck`; return; }
+    }
     if (!newbie) return;
     if (!race.started) hint = K('Hold → to pedal', 'Hold the green button to pedal');
     else if (race.t < 30) {
       if (p.crash > 0) return;
       if (!p.pedalling && p.ground) hint = K('Hold → to pedal', 'Hold the green button to pedal');
-      else if (!p.ground && p.air > 0.15 && mark && mark.q > 0.35) hint = `Landing uphill! Hold ${K('Space', 'Jump')} to slam down sooner`;
       else if (p.ground && race.track.slope(p.x, p.lane) > 0.12) hint = `Tap ${K('Space', 'Jump')} near the crest`;
       else if (p.weapon) hint = `${K('X', 'Bonk')} uses your ${WEAPONS[p.weapon].name.toLowerCase()}`;
-      else if (race.t > 6) hint = `${K('↑ ↓', 'Arrows')} change lane. Grab the ? boxes`;
+      else if (race.t > 6) hint = `${K('Tap ↑ ↓ to', 'Tap the arrows to')} change lane. Grab the ? boxes`;
     }
   }
 
@@ -217,7 +226,7 @@
     c.globalAlpha = 0.42 * Math.max(0.35, s); c.fillStyle = INK; c.beginPath(); c.ellipse(0, 0, 50 * cam.z * Math.max(0.45, s), 8 * cam.z, 0, 0, TAU); c.fill(); c.restore();
   }
   function pose(r) {
-    return { t: time + r.i * 3.1, wheel: r.wheel, crank: r.crank, air: r.ground ? 0 : r.air + 0.01, slam: r.slam, fast: race.speedOf(r) > r.def.top * 1.15, scared: r.crash > 0 || r.wob > 0 || (!r.ground && r.air > 0.75 && !r.slam), atk: r.atk > 0 ? r.atk / 0.3 : 0, weapon: r.atk > 0 ? r.atkWeapon : r.weapon, lance: r.lance > 0, wob: r.wob * 2 };
+    return { t: time + r.i * 3.1, wheel: r.wheel, crank: r.crank, air: r.ground ? 0 : r.air + 0.01, slam: r.slam, tuck: r.tuck, fast: race.speedOf(r) > r.def.top * 1.15, scared: r.crash > 0 || r.wob > 0 || (!r.ground && r.air > 0.75 && !r.slam), atk: r.atk > 0 ? r.atk / 0.3 : 0, weapon: r.atk > 0 ? r.atkWeapon : r.weapon, lance: r.lance > 0, wob: r.wob * 2 };
   }
   function drawRider(r) {
     if (cam.sx(r.x) < -250 || cam.sx(r.x) > cam.W + 250) return;
@@ -233,7 +242,51 @@
     c.save(); c.translate(cam.sx(r.x), cam.sy(y, r.lf)); c.rotate(-r.ang + Math.sin(time * 34) * 0.09 * Math.min(1, r.wob * 2));
     c.scale(s, s);
     if (r.slam) { c.scale(0.94, 1.08); c.globalAlpha *= 0.8; for (const x of [-30, 0, 30]) line(c, [[x, -120], [x - 8, -165]], 4, '#fff', 0); c.globalAlpha = 1; }
-    Riders.rider(c, id, p); c.restore(); c.globalAlpha = 1;
+    Riders.rider(c, id, p); drawWind(r); c.restore(); c.globalAlpha = 1;
+  }
+
+  // Air splitting over a tucked rider, in the rider's own space (facing right).
+  // Each ribbon slides front to back along a path that humps over helmet and back.
+  const gust = (r) => r.tuck * clamp((race.speedOf(r) - 550) / 650, 0, 1);
+  function ribbon(c, at, from, len, w, alpha, curl) {
+    // One filled sliver, so overlapping strokes never show as dots.
+    const N = 14, pts = [], side = [];
+    for (let i = 0; i <= N; i++) pts.push(at(from + (len * i) / N));
+    for (let i = 0; i <= N; i++) {
+      const p = pts[Math.max(0, i - 1)], q = pts[Math.min(N, i + 1)], d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      const h = 0.4 + (w / 2) * Math.sin(Math.PI * Math.min(1, (i / N) * 0.85 + (curl > 0 ? 0 : 0.15)));
+      side.push([(-(q[1] - p[1]) / d) * h, ((q[0] - p[0]) / d) * h]);
+    }
+    c.beginPath();
+    for (let i = 0; i <= N; i++) c.lineTo(pts[i][0] + side[i][0], pts[i][1] + side[i][1]);
+    for (let i = N; i >= 0; i--) c.lineTo(pts[i][0] - side[i][0], pts[i][1] - side[i][1]);
+    c.closePath(); c.globalAlpha = alpha; c.fillStyle = '#fff'; c.fill();
+    c.strokeStyle = '#fff'; c.lineCap = 'round'; const prev = pts[N];
+    if (curl > 0) { c.lineWidth = w * 0.6; c.beginPath(); c.arc(prev[0], prev[1] - curl, curl, Math.PI / 2, Math.PI * 1.9); c.stroke(); }
+    c.globalAlpha = 1;
+  }
+  function drawWind(r) {
+    const g = gust(r) * (r.isPlayer ? 1 : 0.5); if (g < 0.05) return;
+    const top = -Riders.LOOKS[r.def.id].bike.hip[1] + 26, t = calm ? 0.4 : time;
+    for (let i = 0; i < 7; i++) {
+      const ph = (t * (1.7 + (i % 3) * 0.35) + i * 0.37) % 1, lift = i * 9;
+      const at = (u) => { const x = 105 - u * 270, hump = Math.exp(-(((x - 12) / 62) ** 2)); return [x, -(top * 0.42 + lift * 0.7) - hump * (top * 0.6) - Math.sin(u * 9 + t * 11 + i) * 3 * u]; };
+      ribbon(c, at, ph * 0.75, 0.4, 5, g * 0.95 * Math.sin(Math.PI * ph), i % 3 === 0 && ph > 0.45 ? 7 : 0);
+    }
+    // bow wave in front of the nose
+    c.strokeStyle = '#fff'; c.lineCap = 'round';
+    for (let i = 0; i < 3; i++) { const k = (t * 3 + i / 3) % 1; c.globalAlpha = g * 0.6 * (1 - k); c.lineWidth = 3; c.beginPath(); c.arc(18 - k * 16, -top * 0.62, 50 + k * 16, -0.75, 0.55); c.stroke(); }
+    c.globalAlpha = 1;
+  }
+  // Big gusts sweeping back across the view, parallel to the hill.
+  function drawGusts(p) {
+    const g = gust(p); if (g < 0.1 || calm) return;
+    const m = race.track.slope(p.x, p.lane), W = cam.W, x0 = cam.sx(p.x), y0 = cam.sy(p.y, p.lf);
+    for (let i = 0; i < 7; i++) {
+      const T = time * (1.25 + (i % 4) * 0.22) + i * 0.41, ph = T % 1, n = Math.floor(T) * 7 + i, off = -220 + (((n * 97) % 100) / 100) * 330;
+      const at = (u) => { const x = W * 1.15 - u * W * 1.4; return [x, y0 - (x - x0) * m * 0.8 + off * cam.z + Math.sin(u * 7 + n) * 11]; };
+      ribbon(c, at, ph * 0.85, 0.26, 6 * cam.z, g * 0.45 * Math.sin(Math.PI * ph), ph > 0.3 && n % 2 ? 13 * cam.z : 0);
+    }
   }
 
   function outlined(text, x, y, size, col, align = 'center', ink = 6) {
@@ -300,6 +353,7 @@
       c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.lineCap = 'round'; const n = Math.min(22, (v - 1000) / 45);
       c.globalAlpha = 0.45; c.beginPath(); for (let i = 0; i < n; i++) { const y = rand(0, H * 0.9), x = rand(0, W), l = rand(60, 220); c.moveTo(x, y); c.lineTo(x + l, y); } c.stroke(); c.globalAlpha = 1;
     }
+    if (p) drawGusts(p);
     for (const t of texts) if (mode !== 'menu' || !t.r.isPlayer) drawText(t);
     if (p && mode !== 'menu') { if (p.crash <= 0) { const x = cam.sx(p.x), y = cam.sy(p.y, p.lf) - (138 + Math.sin(time * 6) * 4) * cam.z; if (y > 8 && !texts.some((t) => t.r === p)) poly(c, [[x - 11, y - 14], [x + 11, y - 14], [x, y]], '#ffd21f', 4); else if (y <= 8) poly(c, [[x - 12, 24], [x + 12, 24], [x, 8]], '#ffd21f', 4); } }
     c.restore();

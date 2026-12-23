@@ -79,3 +79,37 @@ test('crashed riders get back on with momentum', () => {
   assert.equal(p.crash, 0);
   assert.ok(p.s > p.def.top * 0.5 || !p.ground);
 });
+
+const slopeAt = (race, ok) => { for (let x = 1500; ; x += 20) if (ok(race.track.slope(x, 1))) return x; };
+const put = (race, x, extra) => Object.assign(race.player, { x, y: race.track.ground(x, 1), lane: 1, lf: 1, ground: true, s: 900, ...extra });
+
+test('holding down in the air dives and does not change lane', () => {
+  const fall = (inp) => {
+    const race = stage(), p = put(race, 400); Object.assign(p, { y: p.y + 500, ground: false, vx: 900, vy: 0 });
+    let n = 0; while (!p.ground && n++ < 1000) race.step(inp);
+    return { n, lane: p.lane };
+  };
+  const dive = fall({ duck: true }), drop = fall({});
+  assert.ok(dive.n < drop.n * 0.7, `dive ${dive.n} steps vs ${drop.n}`);
+  assert.equal(dive.lane, 1);
+});
+
+test('tucking downhill is faster than pedalling', () => {
+  for (const s of [500, 1200]) {
+    const go = (inp) => { const race = stage(); let climbed = false;
+      const top = slopeAt(race, (m) => { climbed = climbed || m > 0.2; return climbed && m < -0.2; }); // top of a full descent
+      const p = put(race, top, { s }); run(race, 20, inp); return p; };
+    const tuck = go({ pedal: true, duck: true }), pedal = go({ pedal: true });
+    assert.ok(tuck.tuck > 0.8 && tuck.lane === 1 && !tuck.pedalling);
+    assert.ok(Math.hypot(tuck.vx, tuck.vy) > Math.hypot(pedal.vx, pedal.vy) + 20);
+  }
+});
+
+test('down changes lane at once on the climb and on a tap going downhill', () => {
+  const up = stage(); put(up, slopeAt(up, (m) => m > 0.2)); run(up, 1, { duck: true });
+  assert.equal(up.player.lane, 2);
+  run(up, 60, { duck: true }); run(up, 5);
+  assert.equal(up.player.lane, 2, 'only once per press');
+  const down = stage(); put(down, slopeAt(down, (m) => m < -0.3)); run(down, 6, { duck: true }); run(down, 2);
+  assert.equal(down.player.lane, 2);
+});
