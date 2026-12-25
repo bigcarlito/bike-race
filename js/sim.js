@@ -111,11 +111,10 @@
           }
         } else if (r < 0.62) {
           for (const l of L.slice(0, 1 + (rnd() * 2 | 0))) items.push({ type: 'boost', x, lane: l });
-        } else if (r < 0.8) {
-          for (const l of L.slice(0, 1 + (rnd() * 2 | 0))) items.push({ type: 'mud', x, lane: l, len: 150 });
-        } else {
+        } else if (r < 0.65) { // hazards are rare on purpose: speed comes first
+          items.push({ type: 'mud', x, lane: L[0], len: 150 });
+        } else if (r < 0.68) {
           items.push({ type: 'cow', x, lane: L[0], flip: rnd() < 0.5, hit: 0 });
-          if (rnd() < 0.35) items.push({ type: 'cow', x: x + 40, lane: L[1], flip: rnd() < 0.5, hit: 0 });
         }
       }
     }
@@ -417,7 +416,7 @@
             it.off = 3;
             if (!r.weapon) {
               r.weapon = CRATE_WEAPONS[(rnd() * CRATE_WEAPONS.length) | 0];
-              r.uses = WEAPONS[r.weapon].uses;
+              r.uses = r.weapon === 'banana' && !r.isPlayer ? 1 : WEAPONS[r.weapon].uses; // rivals get one peel, not three
             }
             emit('pickup', { r, x: it.x, lane: it.lane });
           }
